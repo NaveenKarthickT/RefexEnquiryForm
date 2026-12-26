@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REFEX enquiry</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#1c1b4b;background:#eef1ff}
+header{background:linear-gradient(120deg,#231f6b,#3f6fe0 55%,#00b57a);color:#fff;text-align:center;padding:40px 16px 90px}
+header h1{margin:0;font-size:34px;letter-spacing:5px}
+header p{margin:6px 0 0}
+main{max-width:720px;margin:-60px auto 30px;padding:0 16px}
+form,#done,.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 12px 34px #23207024}
+h2{font-size:17px;margin:0 0 14px;color:#2f55c4}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:24px}
+label{display:block;font-size:13px;font-weight:600}
+label.wide{grid-column:1/-1}
+input,select,textarea{width:100%;margin-top:4px;padding:11px;border:1px solid #c9cdea;border-radius:10px;font:inherit;font-weight:400;background:#fff;color:inherit}
+input:focus,select:focus,textarea:focus{outline:3px solid #3f6fe055;border-color:#3f6fe0}
+.consent{display:flex;gap:10px;font-weight:400;margin-bottom:18px}
+.consent input{width:auto;margin:3px 0 0}
+button{width:100%;padding:14px;border:0;border-radius:30px;background:linear-gradient(90deg,#3f6fe0,#00a56f);color:#fff;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+button:disabled{opacity:.6}
+.small{padding:9px;font-size:14px;margin-top:8px}
+#otpMsg{margin:6px 0 0;font-size:13px}
+.tabs{display:flex;gap:10px;margin-bottom:12px}
+.tabs button{background:#fff;color:#2f55c4}
+.tabs button[aria-current=true]{background:#231f6b;color:#fff}
+.item{border-top:1px solid #c9cdea;padding:12px 0}
+.item b{display:block}
+.trap{position:absolute;left:-9999px}
+#error{color:#b42318;margin:12px 0 0;text-align:center}
+#done{text-align:center}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>REFEX</h1>
+  <p>Tell us what you need and our team will contact you</p>
+</header>
+<main>
+<section id="login" class="card">
+  <h2>Sign in with your email</h2>
+  <label>Email<input id="loginEmail" type="email" required autocomplete="email"></label>
+  <button type="button" class="small" id="sendOtp">Send OTP</button>
+  <div id="otpBox" hidden>
+    <label>Enter the 6-digit OTP<input id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+    <button type="button" class="small" id="verify">Sign in</button>
+  </div>
+  <p id="otpMsg" role="status"></p>
+</section>
+<nav id="tabs" class="tabs" hidden>
+  <button type="button" id="tabNew">Add new enquiry</button>
+  <button type="button" id="tabTrack">Track enquiry</button>
+</nav>
+<section id="track" class="card" hidden>
+  <h2>Your enquiries</h2>
+  <button type="button" class="small" id="refresh">Refresh</button>
+  <div id="list"></div>
+</section>
+<form id="f" hidden>
+  <h2>Your details</h2>
+  <div class="grid">
+    <label>Company name *<input name="company" required autocomplete="organization"></label>
+    <label>Contact person *<input name="contact" required autocomplete="name"></label>
+    <label>Mobile number *<input name="mobile" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" title="Enter a 10-digit Indian mobile number" autocomplete="tel-national"></label>
+    <label>Email *<input name="email" type="email" required readonly></label>
+    <label>City *<input name="city" required></label>
+    <label>State *<select name="state" required><option value="">Select</option><option>Tamil Nadu</option><option>Kerala</option><option>Karnataka</option><option>Andhra Pradesh</option><option>Telangana</option><option>Maharashtra</option><option>Gujarat</option><option>Delhi</option><option>Other</option></select></label>
+  </div>
+  <h2>Your requirement</h2>
+  <div class="grid">
+    <label>Industry *<select name="industry" required><option value="">Select</option><option>Manufacturing</option><option>Energy</option><option>Healthcare</option><option>IT</option><option>Logistics</option><option>Construction</option><option>Other</option></select></label>
+    <label>Product *<select name="product" required><option value="">Select</option><option>Mobility</option><option>Other</option></select></label>
+    <label class="wide">Project or business name *<input name="project" required></label>
+    <label class="wide">Tell us more<textarea name="description" rows="4" maxlength="1000"></textarea></label>
+  </div>
+  <label class="trap" aria-hidden="true">Leave empty<input name="website" tabindex="-1" autocomplete="off"></label>
+  <label class="consent"><input type="checkbox" required>I agree to be contacted about this enquiry.</label>
+  <button id="send">Send enquiry</button>
+  <p id="error" role="alert"></p>
+</form>
+<div id="done" hidden>
+  <h2>Thank you!</h2>
+  <p id="donetext">Your enquiry has been sent. We will contact you soon.</p>
+</div>
+</main>
+<script>
+const form = document.getElementById('f');
+const $ = id => document.getElementById(id);
+let token = '';
+
+async function post(url, data) {
+  const r = await fetch(url, { method: 'POST', body: new URLSearchParams(data) }).catch(() => null);
+  if (!r) throw new Error('Cannot reach the server. Please try again.');
+  const text = await r.text();
+  if (r.status === 401) { alert(text); location.reload(); }
+  if (!r.ok) throw new Error(text);
+  return text;
+}
+const say = (text, ok) => { $('otpMsg').textContent = text; $('otpMsg').style.color = ok ? '#067647' : '#b42318'; };
+
+$('sendOtp').addEventListener('click', async () => {
+  if (!$('loginEmail').reportValidity()) return;
+  $('sendOtp').disabled = true; say('Sending OTP...', true);
+  try {
+    await post('/api/send-otp', { email: $('loginEmail').value });
+    $('otpBox').hidden = false; say('OTP sent. Check your inbox and spam folder.', true);
+    $('otp').focus();
+  } catch (e) { say(e.message); }
+  $('sendOtp').disabled = false;
+});
+
+async function signIn() {
+  try {
+    token = await post('/api/verify-otp', { email: $('loginEmail').value, otp: $('otp').value.trim() });
+    form.elements.email.value = $('loginEmail').value.trim().toLowerCase();
+    $('login').hidden = true; $('tabs').hidden = false;
+    show('new');
+  } catch (e) { say(e.message); }
+}
+$('verify').addEventListener('click', signIn);
+$('otp').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
+
+function show(tab) {
+  form.hidden = tab !== 'new'; $('track').hidden = tab !== 'track'; $('done').hidden = true;
+  $('tabNew').setAttribute('aria-current', tab === 'new');
+  $('tabTrack').setAttribute('aria-current', tab === 'track');
+}
+async function track() {
+  show('track');
+  $('list').textContent = 'Loading...';
+  try {
+    const items = JSON.parse(await post('/api/track', { token }));
+    $('list').textContent = items.length ? '' : 'No enquiries yet.';
+    for (const item of items) {
+      const row = $('list').appendChild(document.createElement('div'));
+      row.className = 'item';
+      row.appendChild(document.createElement('b')).textContent = item.project;
+      row.appendChild(document.createElement('div')).textContent = 'Submitted: ' + item.date;
+      row.appendChild(document.createElement('div')).textContent = 'Status: ' + item.status;
+    }
+  } catch (e) { $('list').textContent = e.message; }
+}
+$('tabNew').addEventListener('click', () => show('new'));
+$('tabTrack').addEventListener('click', track);
+$('refresh').addEventListener('click', track);
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const data = new FormData(form);
+  if (data.get('website')) return;            // simple spam trap
+  data.delete('website');
+  data.set('token', token);
+  $('send').disabled = true; $('error').textContent = '';
+  try {
+    const result = await post('/api/enquiry', data);
+    $('donetext').textContent = 'Your enquiry has been submitted successfully. ' +
+      (result === 'OK' ? 'A confirmation has been sent to your email.' : 'We will contact you soon.');
+    const email = form.elements.email.value;
+    form.reset(); form.elements.email.value = email;
+    form.hidden = true; $('done').hidden = false;
+  } catch (err) { $('error').textContent = err.message; }
+  $('send').disabled = false;
+});
+</script>
+</body>
+</html>
