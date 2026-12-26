@@ -76,13 +76,17 @@ module.exports = async (req, res) => {
       return reply(200, token);
     }
 
-    if (action === 'status-update') {
+       if (action === 'status-update') {
       if (!env.STATUS_KEY || req.headers['x-status-key'] !== env.STATUS_KEY) return reply(401, 'Wrong key');
-      const status = labels[clean(body.status).replace(/\s/g, '')];
+      const key = clean(body.status).replace(/\s/g, '');
+      const step = field('step');
+      let status = labels[key];
       if (!status) return reply(400, 'Unknown status');
+      if (key === 'inprogress' && step) status = `Under review: ${step}`;
       const filter = body.ref ? { ref: field('ref') }
-        : { email, projectKey: clean(field('project')), status: { $in: ['Submitted', 'Under review'] } };
-      const item = await enquiries.findOneAndUpdate(filter, { $set: { status, updated: new Date() } }, { sort: { created: -1 } });
+        : { email, projectKey: clean(field('project')), done: { $ne: true } };
+      const item = await enquiries.findOneAndUpdate(filter,
+        { $set: { status, done: key !== 'inprogress', updated: new Date() } }, { sort: { created: -1 } });
       return item ? reply(200, 'OK') : reply(404, 'Enquiry not found');
     }
 
