@@ -87,7 +87,7 @@ module.exports = async (req, res) => {
         : { email, projectKey: clean(field('project')), done: { $ne: true } };
       const item = await enquiries.findOneAndUpdate(filter,
         { $set: { status, done: key !== 'inprogress', updated: new Date() } }, { sort: { created: -1 } });
-      return item ? reply(200, 'OK') : reply(404, 'Enquiry not found');
+      return reply(200, item ? 'OK' : 'No matching enquiry');
     }
 
     if (action !== 'enquiry' && action !== 'track') return reply(404, 'Not found');
