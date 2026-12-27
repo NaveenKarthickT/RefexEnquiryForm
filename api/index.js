@@ -80,6 +80,7 @@ module.exports = async (req, res) => {
         if (action === 'status-update') {
       if (!env.STATUS_KEY || req.headers['x-status-key'] !== env.STATUS_KEY) return reply(401, 'Wrong key');
       const key = clean(body.status).replace(/\s/g, '');
+      console.log('status-update received:', JSON.stringify(body));
       if (!labels[key]) return reply(400, 'Unknown status');
       const done = key !== 'inprogress';
       const step = done ? 'Workflow finished' : field('step');
