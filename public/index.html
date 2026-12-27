@@ -140,6 +140,7 @@ async function track() {
       row.className = 'item';
       row.appendChild(document.createElement('b')).textContent = item.project;
       row.appendChild(document.createElement('div')).textContent = 'Submitted: ' + item.date;
+      row.appendChild(document.createElement('div')).textContent = 'Current step: ' + item.step;
       row.appendChild(document.createElement('div')).textContent = 'Status: ' + item.status;
     }
   } catch (e) { $('list').textContent = e.message; }
