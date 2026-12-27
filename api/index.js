@@ -26,8 +26,7 @@ const later = minutes => new Date(Date.now() + minutes * 60000);
 const clean = v => String(v ?? '').trim().toLowerCase();
 const validEmail = e => e.length <= 254 && /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]+$/.test(e);
 const required = ['company', 'contact', 'mobile', 'email', 'city', 'state', 'industry', 'product', 'project'];
-const FIRST_STEP = 'Manager Approval';
-const labels = { inprogress: 'Under review', completed: 'Approved', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Closed' };
+const FIRST_STEP = 'Manager Approval'; // the first approval step in your Kissflow workflow
 
 // Limit: a few actions per 10 minutes per key
 async function allowed(db, key, max = 5) {
@@ -77,18 +76,18 @@ module.exports = async (req, res) => {
       return reply(200, token);
     }
 
-        if (action === 'status-update') {
+    if (action === 'status-update') {
       if (!env.STATUS_KEY || req.headers['x-status-key'] !== env.STATUS_KEY) return reply(401, 'Wrong key');
-      const key = clean(body.status).replace(/\s/g, '');
-      console.log('status-update received:', JSON.stringify(body));
-      if (!labels[key]) return reply(400, 'Unknown status');
-      const done = key !== 'inprogress';
+      const status = field('status'); // shown to the customer exactly as Kissflow sends it
+      if (!status) return reply(400, 'Status is missing');
+      const done = ['completed', 'approved', 'rejected', 'withdrawn'].includes(clean(status));
       const step = done ? 'Workflow finished' : field('step');
-      const change = { status: labels[key], done, updated: new Date() };
+      const change = { status, done, updated: new Date() };
       if (step) change.step = step;
       const filter = body.ref ? { ref: field('ref') }
         : { email, projectKey: clean(field('project')), done: { $ne: true }, status: { $nin: ['Approved', 'Rejected', 'Closed'] } };
       const item = await enquiries.findOneAndUpdate(filter, { $set: change }, { sort: { created: -1 } });
+      // 200 even without a match: leads created by staff are not in this database
       return reply(200, item ? 'OK' : 'No matching enquiry');
     }
 
@@ -99,7 +98,7 @@ module.exports = async (req, res) => {
     if (action === 'track') {
       const mine = await enquiries.find({ email: session.email }).sort({ created: -1 }).limit(100).toArray();
       return reply(200, JSON.stringify(mine.map(({ project, date, status, step, done }) => ({ project, date, status,
-  step: step || (done || ['Approved', 'Rejected', 'Closed'].includes(status) ? 'Workflow finished' : FIRST_STEP) }))));
+        step: step || (done || ['Approved', 'Rejected', 'Closed'].includes(status) ? 'Workflow finished' : FIRST_STEP) }))));
     }
 
     const lead = {};
